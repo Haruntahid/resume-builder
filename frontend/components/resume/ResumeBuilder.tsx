@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { resumeApi, aiApi } from "@/lib/api";
+import { resumeApi, pdfApi } from "@/lib/api";
 import { useToast } from "@/components/ui/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResumeForm from "./ResumeForm";
@@ -13,20 +13,32 @@ import { Button } from "@/components/ui/button";
 import { Save, Download, Upload, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface ResumeBuilderProps {
   resume: any;
   resumeId: string;
 }
 
-export default function ResumeBuilder({ resume: initialResume, resumeId }: ResumeBuilderProps) {
+export default function ResumeBuilder({
+  resume: initialResume,
+  resumeId,
+}: ResumeBuilderProps) {
   const router = useRouter();
   const { idToken } = useAuth();
   const { toast } = useToast();
   const [resume, setResume] = useState(initialResume);
   const [saving, setSaving] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState(resume.template || "modern");
+  const [selectedTemplate, setSelectedTemplate] = useState(
+    resume.template || "modern"
+  );
   const [isNew, setIsNew] = useState(resumeId === "new");
 
   // Auto-save every 2 seconds
@@ -40,44 +52,51 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
     return () => clearInterval(autoSaveInterval);
   }, [resume, idToken, isNew]);
 
-  const handleSave = useCallback(async (showToast = true) => {
-    if (!idToken) return;
+  const handleSave = useCallback(
+    async (showToast = true) => {
+      if (!idToken) return;
 
-    try {
-      setSaving(true);
-      
-      if (isNew) {
-        const created = await resumeApi.create(resume, idToken);
-        setIsNew(false);
-        window.history.replaceState(null, "", `/dashboard/resume/${created._id}`);
+      try {
+        setSaving(true);
+
+        if (isNew) {
+          const created = await resumeApi.create(resume, idToken);
+          setIsNew(false);
+          window.history.replaceState(
+            null,
+            "",
+            `/dashboard/resume/${created._id}`
+          );
+          if (showToast) {
+            toast({
+              title: "Success",
+              description: "Resume created successfully",
+            });
+          }
+        } else {
+          await resumeApi.update(resumeId, resume, idToken);
+          if (showToast) {
+            toast({
+              title: "Saved",
+              description: "Resume saved successfully",
+            });
+          }
+        }
+      } catch (error: any) {
+        console.error("Save error:", error);
         if (showToast) {
           toast({
-            title: "Success",
-            description: "Resume created successfully",
+            title: "Error",
+            description: error.message || "Failed to save resume",
+            variant: "destructive",
           });
         }
-      } else {
-        await resumeApi.update(resumeId, resume, idToken);
-        if (showToast) {
-          toast({
-            title: "Saved",
-            description: "Resume saved successfully",
-          });
-        }
+      } finally {
+        setSaving(false);
       }
-    } catch (error: any) {
-      console.error("Save error:", error);
-      if (showToast) {
-        toast({
-          title: "Error",
-          description: error.message || "Failed to save resume",
-          variant: "destructive",
-        });
-      }
-    } finally {
-      setSaving(false);
-    }
-  }, [resume, idToken, resumeId, isNew, toast]);
+    },
+    [resume, idToken, resumeId, isNew, toast]
+  );
 
   const handleResumeChange = useCallback((updates: any) => {
     setResume((prev: any) => ({ ...prev, ...updates }));
@@ -122,7 +141,14 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
       const imgX = (pdfWidth - imgWidth * ratio) / 2;
       const imgY = 0;
 
-      pdf.addImage(imgData, "PNG", imgX, imgY, imgWidth * ratio, imgHeight * ratio);
+      pdf.addImage(
+        imgData,
+        "PNG",
+        imgX,
+        imgY,
+        imgWidth * ratio,
+        imgHeight * ratio
+      );
       pdf.save(`${resume.title || "resume"}.pdf`);
 
       toast({
@@ -138,41 +164,110 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
     }
   };
 
-  const handleParseResume = async (file: File, template?: string, primaryColor?: string) => {
+  // const handleParseResume = async (
+  //   file: File,
+  //   template?: string,
+  //   primaryColor?: string
+  // ) => {
+  //   if (!idToken) return;
+
+  //   try {
+  //     const formData = new FormData();
+  //     formData.append("file", file);
+  //     if (template) formData.append("template", template);
+  //     if (primaryColor) formData.append("primaryColor", primaryColor);
+
+  //     toast({
+  //       title: "Parsing resume",
+  //       description: "AI is analyzing your PDF and creating your resume...",
+  //     });
+
+  //     // Use the new upload-pdf endpoint that auto-creates the resume
+  //     // const result = await resumeApi.uploadPdf(
+  //     //   formData,
+  //     //   idToken,
+  //     //   template || selectedTemplate,
+  //     //   primaryColor || resume.theme?.primaryColor
+  //     // );
+  //     const result = await pdfApi.parse(formData, idToken);
+
+  //     // Update resume with created data
+  //     setResume(result.resume);
+  //     setSelectedTemplate(result.resume.template || selectedTemplate);
+
+  //     // If it's a new resume, update the URL and navigate
+  //     if (isNew && result.resume._id) {
+  //       setIsNew(false);
+  //       router.replace(`/dashboard/resume/${result.resume._id}`);
+  //     }
+
+  //     toast({
+  //       title: "Success",
+  //       description:
+  //         "Resume created from PDF successfully! You can now edit it.",
+  //     });
+  //   } catch (error: any) {
+  //     toast({
+  //       title: "Error",
+  //       description: error.message || "Failed to parse and create resume",
+  //       variant: "destructive",
+  //     });
+  //   }
+  // };
+
+  const handleParseResume = async (
+    file: File,
+    template?: string,
+    primaryColor?: string
+  ) => {
     if (!idToken) return;
 
     try {
       const formData = new FormData();
       formData.append("file", file);
-      if (template) formData.append("template", template);
-      if (primaryColor) formData.append("primaryColor", primaryColor);
 
       toast({
         title: "Parsing resume",
-        description: "AI is analyzing your PDF and creating your resume...",
+        description: "Extracting data from your PDF...",
       });
 
-      // Use the new upload-pdf endpoint that auto-creates the resume
-      const result = await resumeApi.uploadPdf(formData, idToken, template || selectedTemplate, primaryColor || resume.theme?.primaryColor);
+      const result = await pdfApi.parse(formData, idToken);
 
-      // Update resume with created data
-      setResume(result.resume);
-      setSelectedTemplate(result.resume.template || selectedTemplate);
-      
-      // If it's a new resume, update the URL and navigate
-      if (isNew && result.resume._id) {
-        setIsNew(false);
-        router.replace(`/dashboard/resume/${result.resume._id}`);
-      }
+      const parsedData = result.data;
+
+      // Map parsed JSON to resume state
+      const newResume = {
+        ...resume,
+        title: parsedData.name
+          ? `${parsedData.name}'s Resume`
+          : "Resume from PDF",
+        template: template || selectedTemplate,
+        theme: {
+          ...resume.theme,
+          primaryColor: primaryColor || resume.theme?.primaryColor,
+        },
+        personalInfo: {
+          ...resume.personalInfo,
+          name: parsedData.name || "",
+          email: parsedData.email || "",
+          phone: parsedData.phone || "",
+        },
+        summary: parsedData.summary || "",
+        experience: parsedData.experience || [],
+        education: parsedData.education || [],
+        skills: parsedData.skills || [],
+      };
+
+      setResume(newResume);
 
       toast({
         title: "Success",
-        description: "Resume created from PDF successfully! You can now edit it.",
+        description: "Resume parsed successfully. You can now edit it.",
       });
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to parse and create resume",
+        description: error.message || "Failed to parse resume",
         variant: "destructive",
       });
     }
@@ -211,7 +306,8 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
                   AI-Powered PDF Parser
                 </DialogTitle>
                 <DialogDescription>
-                  Upload your existing resume PDF. AI will extract all information and create a new resume automatically.
+                  Upload your existing resume PDF. AI will extract all
+                  information and create a new resume automatically.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
@@ -224,7 +320,11 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        handleParseResume(file, selectedTemplate, resume.theme?.primaryColor);
+                        handleParseResume(
+                          file,
+                          selectedTemplate,
+                          resume.theme?.primaryColor
+                        );
                       }
                     }}
                     className="mt-2"
@@ -259,7 +359,9 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
         <div className="w-[400px] border-r bg-background overflow-auto">
           <div className="sticky top-0 bg-background border-b z-10 p-4">
             <h2 className="text-lg font-semibold">Edit Resume</h2>
-            <p className="text-sm text-muted-foreground">Fill in your information below</p>
+            <p className="text-sm text-muted-foreground">
+              Fill in your information below
+            </p>
           </div>
           <ResumeForm
             resume={resume}
@@ -274,7 +376,9 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold">Live Preview</h2>
-                <p className="text-sm text-muted-foreground">See your changes in real-time</p>
+                <p className="text-sm text-muted-foreground">
+                  See your changes in real-time
+                </p>
               </div>
               <TemplateSelector
                 selectedTemplate={selectedTemplate}
@@ -283,14 +387,10 @@ export default function ResumeBuilder({ resume: initialResume, resumeId }: Resum
             </div>
           </div>
           <div className="flex justify-center">
-            <ResumePreview
-              resume={resume}
-              template={selectedTemplate}
-            />
+            <ResumePreview resume={resume} template={selectedTemplate} />
           </div>
         </div>
       </div>
     </div>
   );
 }
-

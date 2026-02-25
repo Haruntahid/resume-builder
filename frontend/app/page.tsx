@@ -4,12 +4,25 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { config } from "@/lib/config";
 
 export default function Home() {
   const router = useRouter();
-  const { user, loading, authLoading, signInWithGoogle, registerWithPhone, signInWithPhone } = useAuth();
+  const {
+    user,
+    loading,
+    authLoading,
+    signInWithGoogle,
+    registerWithPhone,
+    signInWithPhone,
+  } = useAuth();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [isRegister, setIsRegister] = useState(false);
@@ -36,7 +49,7 @@ export default function Home() {
             {config.projectName}
           </CardTitle>
           <CardDescription className="text-lg">
-            Create professional resumes with AI-powered features
+            Create professional ATS-friendly resumes
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -95,7 +108,9 @@ export default function Home() {
                 className="w-full text-xs text-muted-foreground underline"
                 onClick={() => setIsRegister((prev) => !prev)}
               >
-                {isRegister ? "Already have an account? Login" : "New here? Create account with phone"}
+                {isRegister
+                  ? "Already have an account? Login"
+                  : "New here? Create account with phone"}
               </button>
             </form>
           </div>
@@ -104,4 +119,3 @@ export default function Home() {
     </div>
   );
 }
-

@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
 import {
   signInWithPopup,
   signOut as firebaseSignOut,
@@ -34,12 +40,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
-      
+
       if (firebaseUser) {
         try {
           const token = await firebaseUser.getIdToken();
           setIdToken(token);
-          
+          console.log("User signed token:", token);
+
           // Create or update user in backend
           await apiRequest("/api/auth/user", {
             method: "POST",
@@ -51,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setIdToken(null);
       }
-      
+
       setLoading(false);
     });
 
@@ -65,7 +72,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithPopup(auth, googleProvider);
     } catch (error: any) {
       // Ignore popup cancellation errors, log others
-      if (error?.code === "auth/cancelled-popup-request" || error?.code === "auth/popup-closed-by-user") {
+      if (
+        error?.code === "auth/cancelled-popup-request" ||
+        error?.code === "auth/popup-closed-by-user"
+      ) {
         console.warn("Google sign-in popup was cancelled or closed by user.");
       } else {
         console.error("Sign in error:", error);
@@ -141,4 +151,3 @@ export function useAuth() {
   }
   return context;
 }
-
